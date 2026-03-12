@@ -1,0 +1,69 @@
+import streamlit as st
+from openai import OpenAI
+
+# --- PAGE CONFIGURATION ---
+st.set_page_config(page_title="Anandam AI", page_icon="🤖", layout="centered")
+
+# --- SIDEBAR: SETTINGS ---
+with st.sidebar:
+    st.title("⚙️ Settings")
+    st.write("Configure your AI below:")
+    
+    # User inputs for API Key and Model
+    api_key = st.text_input("API Key", type="password", placeholder="Enter your API key")
+    model_name = st.selectbox(
+        "Choose a Model", 
+        ["gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo", "gemini-1.5-pro"]
+    )
+    
+    st.markdown("---")
+    st.write("Welcome to **Anandam AI**!")
+
+# --- MAIN APP UI ---
+st.title("🤖 Anandam AI")
+st.caption("Your helpful, wise, and kind AI companion.")
+
+# Initialize chat history in Streamlit session state
+if "messages" not in st.session_state:
+    # Set the system prompt to define the name and personality
+    system_prompt = "Your name is Anandam. You are a helpful, wise, and kind assistant."
+    st.session_state.messages = [{"role": "system", "content": system_prompt}]
+
+# Display chat messages from history (ignoring the system prompt for the UI)
+for message in st.session_state.messages:
+    if message["role"] != "system":
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+
+# --- CHAT INPUT & LOGIC ---
+if prompt := st.chat_input("What is on your mind?"):
+    
+    # 1. Warn if API key is missing
+    if not api_key:
+        st.warning("Please enter your API Key in the sidebar to continue.")
+        st.stop()
+        
+    # 2. Add user message to UI and history
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.markdown(prompt)
+
+    # 3. Generate AI response
+    client = OpenAI(api_key=api_key)
+    
+    with st.chat_message("assistant"):
+        try:
+            # Create a stream for that cool typing effect
+            stream = client.chat.completions.create(
+                model=model_name,
+                messages=st.session_state.messages,
+                stream=True,
+            )
+            response = st.write_stream(stream)
+            
+            # Save AI response to history
+            st.session_state.messages.append({"role": "assistant", "content": response})
+            
+        except Exception as e:
+            st.error(f"Error connecting to AI: {str(e)}")
+            
